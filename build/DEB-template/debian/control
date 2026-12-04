@@ -4,6 +4,7 @@ Section: video
 Priority: optional
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.6.2
+Homepage: https://github.com/kanehekili/EasyPlayer
 Rules-Requires-Root: no
 
 Package: easyplayer

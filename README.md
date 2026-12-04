@@ -1,7 +1,7 @@
 # EasyPlayer
-Version 1.6.2
+Version 1.7.0
 
-![Download](https://github.com/kanehekili/EasyPlayer/releases/download/1.6.2/easyplayer1.6.2.tar)
+![Download](https://github.com/kanehekili/EasyPlayer/releases/download/1.7.0/easyplayer1.7.0.tar)
 
 A simple video and audio player based on mpv and QT6 . It is a spin off of my VideoCut app. It handles pictures, plays videos and audio files.
 
@@ -138,6 +138,9 @@ Then start the app with `python3 EasyPlayer.py` from the `src` folder. Without t
 Building the packages with `gradle build_all` always needs VideoCut next to this project - copying the single file is enough to run it, not to build it.
 
 ### Changes 
+05.12.2026
+* Hardware decoder for Intel GPU /EGL support
+
 26.11.2026
 * Video decoder detection detached from MPV probe
 * Qemu/KVM guests are detected - software mode needs no -v

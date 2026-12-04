@@ -99,12 +99,14 @@ class Player(QOpenGLWidget):
         self.closePending = False
         self.seekLock = Condition()
         self.ctx = None
+        self._renderNode = None
         self._timePos = 0;
         self._resetItemState()
         self._demuxOffset = 0.1
         self.isIntelGpu = False   # set by _getMPVArgs - must exist before mpv is built
         self._gpuHwdec = "no"     # dito - the decoder video items run on
         self.mpv = self._createMpv(isVirtual)
+        self._defaultHwdecCodecs = self.mpv.hwdec_codecs  #restored for every non-VC1 stream
         self.filePath = path
         self.isPlaylist = False
         self._hookEvents()
@@ -125,12 +127,20 @@ class Player(QOpenGLWidget):
         self.setMouseTracking(True)  # moves without a pressed button - the OSD needs them
 
     def initializeGL(self) -> None:
-        self.ctx = MpvRenderContext(
-            self.mpv, 'opengl',
-            opengl_init_params={
-                'get_proc_address': self._proc_addr_wrapper
-            },
-        )
+        """The render API has no VA display of its own - vaapi's drm route takes
+        the render node fd, which works on X11 and Wayland alike."""
+        kwArgs = {'opengl_init_params': {'get_proc_address': self._proc_addr_wrapper}}
+        node = GPUTools.renderNode() if self._gpuHwdec.startswith('vaapi') else None
+        if node:
+            try:
+                self._renderNode = open(node, 'rb+', buffering=0)  # fd outlives the render context
+                kwArgs['drm_display_v2'] = {'crtc_id':-1, 'connector_id':-1,
+                    'atomic_request_ptr':None, 'render_fd':self._renderNode.fileno()}
+            except OSError:
+                Log.info("render node %s not readable - vaapi-copy instead", node)
+                self._gpuHwdec = "vaapi-copy,no"
+                self.mpv.hwdec = self._gpuHwdec
+        self.ctx = MpvRenderContext(self.mpv, 'opengl', **kwArgs)
         if self.ctx:
             self.ctx.update_cb = self._on_update
             self.triggerInitialized.emit()
@@ -169,11 +179,11 @@ class Player(QOpenGLWidget):
             return True
 
     def _tweak(self, streamData):
-        if streamData.isVC1Codec():
-            self.mpv.hwdec_codecs = "vc1"
-            Log.info("Optimized for VC1")
-        else:
-            self.mpv.hwdec_codecs = "all"
+        #only write hwdec-codecs when it changes - the write reinitialises the decoder
+        want = "vc1" if streamData.isVC1Codec() else self._defaultHwdecCodecs
+        if self.mpv.hwdec_codecs != want:
+            self.mpv.hwdec_codecs = want
+            Log.info("Optimized for VC1" if want == "vc1" else "hwdec codecs restored")
         interlaced = streamData.interlaced
         if streamData.isTransportStream() or interlaced:
             Log.info("Transport stream. Setting seek offset to high and interlacing: %d"%(interlaced))
@@ -222,6 +232,12 @@ class Player(QOpenGLWidget):
         self.mpv.observe_property("time-pos", self._onTimePos)  # messes up timing!
         self.mpv.observe_property("media-title", self._onMediaTitle)
         self.mpv.observe_property("duration", self._onDuration)
+        self.mpv.observe_property("hwdec-current", self._onHwdecChanged)
+
+    def _onHwdecChanged(self, _name, value):
+        """the decoder actually in use - mpv falls back on its own, silently"""
+        if value:  # None on load and teardown, twice per file
+            Log.info("Decoder: %s", "software" if value == 'no' else value)
 
     def resizeGL(self, w, h):
         self._opengl_fbo = True
@@ -562,6 +578,8 @@ class Player(QOpenGLWidget):
         """free mpv_context and terminate player before closing the widget"""
         self.spectrumCtrl.stopCapture()
         self.ctx.free()
+        if self._renderNode:
+            self._renderNode.close()
         if self.sliderThread:
             self.sliderThread.stop()
         self.mpv.terminate()
@@ -1882,6 +1900,9 @@ def main():
             OSTools().setGTKEnvironment()
             Log.info("GTK based - switched to QT_QPA_PLATFORM = xcb" )
         OSTools().setEnv('QT_LOGGING_RULES', 'qt.svg=false')
+        if GPUTools.needsEglContext(res["virtual"]):
+            OSTools().setEnv('QT_XCB_GL_INTEGRATION', 'xcb_egl')  # vaapi dmabuf interop needs EGL
+            Log.info("vaapi zero-copy - switched to EGL context")
         app = QApplication(argv)
         app._sigTimer = installSigIntHandler(app)
         
