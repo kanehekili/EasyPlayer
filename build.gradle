@@ -60,7 +60,7 @@ def stageSources = { File dst ->
 // debian/rules must be executable, so they get their own fileset.
 def makeTar = { File tarFile, String arcName, File sourceDir ->
     def execFiles = "${arcName}/*.sh,${arcName}/debian/rules"
-    ant.tar(destfile: tarFile) {
+    new groovy.ant.AntBuilder().tar(destfile: tarFile) {
         tarfileset(dir: sourceDir.parent, includes: "${arcName}/**", excludes: execFiles)
         tarfileset(dir: sourceDir.parent, includes: execFiles, filemode: "755")
     }
@@ -95,11 +95,23 @@ tasks.register("update_readme") {
     doLast {
         def readme = file("README.md")
         def text   = readme.text
-        text = text.replaceAll(/Version \d+\.\d+\.\d+/, "Version ${version}")
-        text = text.replaceAll(
-            /https:\/\/github\.com\/kanehekili\/EasyPlayer\/releases\/download\/[\d.]+\/easyplayer[\d.]+\.tar/,
-            "https://github.com/kanehekili/EasyPlayer/releases/download/${version}/easyplayer${version}.tar"
-        )
+        //header line only - the prose below carries historical version numbers
+        def headerPat = ~/(?m)^Version \d+\.\d+\.\d+$/
+        def linkPat   = ~/https:\/\/github\.com\/kanehekili\/EasyPlayer\/releases\/download\/[\d.]+\/easyplayer[\d.]+\.tar/
+
+        //a silent no-match would ship a release announcing the previous version
+        if (!(text =~ headerPat)) {
+            throw new GradleException("README.md: no 'Version x.y.z' header line found - " +
+                "version not synced. Restore the header or fix update_readme.")
+        }
+        if (!(text =~ linkPat)) {
+            throw new GradleException("README.md: no release download link found - " +
+                "version not synced. Restore the link or fix update_readme.")
+        }
+
+        text = text.replaceFirst(headerPat, "Version ${version}")
+        text = text.replaceAll(linkPat,
+            "https://github.com/kanehekili/EasyPlayer/releases/download/${version}/easyplayer${version}.tar")
         readme.text = text
         println "  README.md synced to version ${version}"
     }

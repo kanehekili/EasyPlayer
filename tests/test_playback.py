@@ -54,17 +54,17 @@ class PlaybackStateTest(unittest.TestCase):
     def test_playThenPause(self):
         rig = support.PlaybackRig(self.pics)
         rig.open(playing=False, follow=False)
-        rig.playback.toggle()
+        rig.playback.setPlaying(True, follow=True)   # the slideshow button
         self.assertState(rig, True, 'after play')
-        self.assertTrue(rig.playback.follows(), 'play must turn follow on')
         rig.playback.toggle()
         self.assertState(rig, False, 'after pause')
+        self.assertTrue(rig.playback.follows(), 'a paused show stays a show')
 
     def test_pauseThenPrevKeepsItPaused(self):
         """the reported bug: prev restarted the slideshow behind a Play icon"""
         rig = support.PlaybackRig(self.pics)
         rig.open(playing=False, follow=False)
-        rig.playback.toggle()          # play
+        rig.playback.setPlaying(True, follow=True)   # the slideshow button
         rig.playback.toggle()          # pause
         rig.player.mpv.playlist_pos = 2
         rig.load()
@@ -112,7 +112,7 @@ class PlaybackStateTest(unittest.TestCase):
         """pause the show, step somewhere else - browsing, not a hidden show"""
         rig = support.PlaybackRig(self.mixed)
         rig.open(playing=False, follow=False)
-        rig.playback.toggle()                      # show runs (image -> follow)
+        rig.playback.setPlaying(True, follow=True)  # the slideshow button
         rig.playback.toggle()                      # suspended, follow kept
         self.assertTrue(rig.playback.follows())
         rig.player.nextTrack()                     # -> video: plays, per-type
@@ -172,7 +172,7 @@ class PlaybackStateTest(unittest.TestCase):
     def test_slideshowRunsToTheEndThenStops(self):
         rig = support.PlaybackRig(self.pics)
         rig.open(playing=False, follow=False)
-        rig.playback.toggle()
+        rig.playback.setPlaying(True, follow=True)   # the slideshow button
         support.spin(3600)
         self.assertEqual(rig.pos, len(self.pics) - 1, 'should reach the last slide')
         self.assertState(rig, False, 'after the last slide')

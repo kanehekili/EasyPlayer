@@ -98,6 +98,7 @@ class Player(QOpenGLWidget):
         super().__init__(parent)
         self.closePending = False
         self.seekLock = Condition()
+        self._scrubbing = False   #slider held down - audio stays off until release
         self.ctx = None
         self._renderNode = None
         self._timePos = 0;
@@ -185,11 +186,13 @@ class Player(QOpenGLWidget):
             self.mpv.hwdec_codecs = want
             Log.info("Optimized for VC1" if want == "vc1" else "hwdec codecs restored")
         interlaced = streamData.interlaced
-        if streamData.isTransportStream() or interlaced:
+        isTransportStream = streamData.isTransportStream() or interlaced
+        #mpv reads this option only at construction, so the running instance needs it set directly too
+        self._demuxOffset = 1.5 if isTransportStream else 0.1 #1.5 solves mpegts seek
+        self.mpv.hr_seek_demuxer_offset = self._demuxOffset
+        self.mpv.deinterlace = "yes" if interlaced else "no"
+        if isTransportStream:
             Log.info("Transport stream. Setting seek offset to high and interlacing: %d"%(interlaced))
-            self._demuxOffset=1.5#Solution for mpegts seek
-            if interlaced:
-                self.mpv.deinterlace="yes"
            
             
 
@@ -200,32 +203,25 @@ class Player(QOpenGLWidget):
         self.sliderThread.seekTo(seconds)
 
     def seek(self, seconds):
-        try:
-            self.mpv.seek(seconds, "absolute")
-            self._waitSeekDone()
-        except SystemError:
-            Log.info("Seek failed - stream not seekable")
-            self._muteWhileSeeking(False)
+        self._seekAndWait(seconds, "absolute")
 
     def seekRelative(self, seconds):
+        self._seekAndWait(seconds, "relative")
+
+    #armed before the seek so a fast seek can't be missed - same primitive as VideoCut's _seekAndWait
+    def _seekAndWait(self, seconds, mode):
         try:
-            self.mpv.seek(seconds, "relative")
-            self._waitSeekDone()
-        except SystemError:
-            Log.info("Seek failed - stream not seekable")
-            self._muteWhileSeeking(False)
-        
-    def _waitSeekDone(self):
-        self.mpv.observe_property("seeking", self._onSeek)
-        with self.seekLock:
-            self.seekLock.wait(timeout=3)
+            with self.mpv.prepare_and_wait_for_event("playback-restart", timeout=3):
+                self.mpv.seek(seconds, mode)
+        except Exception:
+            Log.info("Seek did not complete: %s %s", seconds, mode)
+        if not self._scrubbing:
             self._muteWhileSeeking(False)
 
-    def _onSeek(self, __name, val):
-        if val == False:
-            with self.seekLock:
-                self.seekLock.notify()
-                self.mpv.unobserve_property("seeking", self._onSeek)                 
+    #stays muted while held, so per-seek unmuting can't let audio through between seeks
+    def muteForScrub(self, scrubbing):
+        self._scrubbing = scrubbing
+        self._muteWhileSeeking(scrubbing)
 
     def _hookEvents(self):
         self.mpv.observe_property("eof-reached", self._onPlayEnd)
@@ -554,7 +550,8 @@ class Player(QOpenGLWidget):
             self.mpv.audio = idx
 
     def _muteWhileSeeking(self, isSeeking):
-        if self.mpv.audio == 0:
+        #the scrub release runs on a timer - the file may be gone by then
+        if self.mpv is None or self.mpv.audio == 0:
             return
         if isSeeking:
             self.mpv["mute"] = "yes"
@@ -759,18 +756,19 @@ class PlaybackController:
         return self._follow
 
     def atEnd(self):
-        """stopped on the last item - a play press should start over"""
+        """stopped on the last item - the show button should start over"""
         return not self._playing and not self._player.hasNextTrack()
 
     def toggle(self):
-        """the one entry point for the play/pause button"""
-        if self._playing:
-            self.setPlaying(False)   # follow is kept - a paused show can resume
-        elif self._slideshow.isShowingStill():
-            # an image cannot play by itself - play means: run the show from here
-            self.setPlaying(True, follow=True)
-        else:
-            self.setPlaying(True)    # resume the video; follow stays as it was
+        """the one entry point for the play/pause button - transport only.
+        follow is kept either way, so a paused show resumes as a show."""
+        self.setPlaying(not self._playing)
+
+    def setFollow(self, follow):
+        """enter or leave show mode without touching the transport"""
+        self._follow = follow
+        if not follow and self._slideshow.isShowingStill():
+            self.setPlaying(False)   # a still cannot play by itself
 
     def setPlaying(self, playing, follow=None):
         if follow is not None:
@@ -856,6 +854,7 @@ class MainFrame(QtWidgets.QMainWindow):
         self.playlistPanel.hide()
         self._panelDirty = False
         self._sliderSeeking = False
+        self._scrubWasPlaying = False
         self.playlistManager = PlaylistManager()
         self.initUI()
         self.slideshowCtrl = SlideshowController(self.player, self)
@@ -877,6 +876,10 @@ class MainFrame(QtWidgets.QMainWindow):
         self.shortcutPlay.setContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         self.shortcutPlay.activated.connect(self.playVideo)
         self.playAction.triggered.connect(self.playVideo)
+
+        self.showAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("slideshow")), 'Play the list from the selected item', self)
+        self.showAction.setCheckable(True)
+        self.showAction.triggered.connect(self.runShow)
 
         self.stopAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("stopAction")), 'Stop (pause and leave fullscreen)', self)
         self.stopAction.triggered.connect(self.stopVideo)
@@ -919,6 +922,8 @@ class MainFrame(QtWidgets.QMainWindow):
         self.playlistPanelAction.toggled.connect(self.playlistPanel.setVisible)
 
         self.languagebox = QtWidgets.QComboBox()
+        #items arrive in _updateLang, after the first show - keep it fitting them
+        self.languagebox.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.languagebox.currentTextChanged.connect(self._onLanguageChanged)
         self.languagebox.setToolTip("Select audio")
 
@@ -935,6 +940,7 @@ class MainFrame(QtWidgets.QMainWindow):
         self.toolbar.addSeparator()
         self.toolbar.addAction(self.prevAction)
         self.toolbar.addAction(self.playAction)
+        self.toolbar.addAction(self.showAction)
         self.toolbar.addAction(self.nextAction)
         self.toolbar.addAction(self.infoAction)
         self.toolbar.addAction(self.photoAction)
@@ -1133,6 +1139,7 @@ class MainFrame(QtWidgets.QMainWindow):
     def _showIdleIcon(self):
         iconPath = OSTools().joinPathes(WORK_DIR, "icons", "easyPlay.png")
         self.player.showImage(iconPath)
+        self._syncTransportActions()
 
     def _makeLayout(self):
         mainBox = QtWidgets.QVBoxLayout()
@@ -1200,6 +1207,7 @@ class MainFrame(QtWidgets.QMainWindow):
         folder tree so next/prev work. Nothing advances until play is pressed."""
         paths = self.playlistManager.scanTree(fn)
         if fn not in paths:
+            Log.info("Folder scan of %s found %d files, none of them the opened one - queueing it alone", fn,len(paths))
             paths = [fn]
         idx = paths.index(fn)
         root = OSTools().getDirectory(fn)
@@ -1222,19 +1230,38 @@ class MainFrame(QtWidgets.QMainWindow):
         return text
 
     def playVideo(self):
+        """transport only: pause/resume what is on screen, or start a finished file over"""
+        if not self.playAction.isEnabled():
+            return                      # the Space shortcut bypasses the greyed-out button
         if self._isIdleWithPanelTracks():
-            self._onPlaylistPlay(self.playlistPanel.currentIndex(), run=True)
-            return
-        if self.playback.atEnd() and len(self.playlistPanel.getPaths()) > 1:
-            self._onPlaylistPlay(0, run=True)
+            self._onPlaylistPlay(self.playlistPanel.currentIndex())
             return
         if not self.playback.isPlaying() and self.player.isEOF() \
-                and self.player.hasNextTrack():
-            # the current video ran out - play means: run on from the next one
-            self.playback.setInitial(playing=True, follow=True)
-            self.player.nextTrack()
+                and not self.slideshowCtrl.isShowingStill():
+            # an eof'd file cannot be unpaused - play means: start it over
+            self.player.seek(0)
+            self.playback.setPlaying(True)
             return
         self.playback.toggle()
+
+    def runShow(self):
+        """the slideshow button: leave show mode while one runs, else run the list
+        from the selected item - or from the top when it ran to its end."""
+        if self.playback.follows():
+            self.playback.setFollow(False)
+            self._syncTransportActions()
+            return
+        atEnd = self.playback.atEnd() and len(self.playlistPanel.getPaths()) > 1
+        idx = 0 if atEnd else self.playlistPanel.currentIndex()
+        self._onPlaylistPlay(idx, run=True)
+
+    def _syncTransportActions(self):
+        """a still cannot play by itself - only a running show can be paused"""
+        running = self.playback.follows()
+        self.playAction.setEnabled(not self.slideshowCtrl.isShowingStill() or running)
+        self.showAction.setEnabled(bool(self.playlistPanel.getPaths()))
+        self.showAction.setChecked(running)
+        self.playlistPanel.setShowRunning(running)
 
     def stopVideo(self):
         """stop where we are: hold the current frame, stop following, leave fullscreen"""
@@ -1249,6 +1276,7 @@ class MainFrame(QtWidgets.QMainWindow):
 
     def _onSyncPlayerControls(self, isPlaying):
         self.osdCtrl.setPlaying(isPlaying)
+        self._syncTransportActions()
         if isPlaying:
             self.__enableActionsOnVideoPlay(False)
             self.playAction.setIcon(QtGui.QIcon(ICOMAP.ico("playPause")))
@@ -1267,9 +1295,23 @@ class MainFrame(QtWidgets.QMainWindow):
     # manual slider - sync with gui    
     def _onSliderPressed(self):
         self._sliderSeeking = True
+        self.player.muteForScrub(True)
+        #paused during the drag to avoid the keyframe-seek jump - same as VideoCut
+        self._scrubWasPlaying = self.player.isPlaying()
+        if self._scrubWasPlaying:
+            self.player.setPaused(True)
 
     def _onSliderReleased(self):
-        QtCore.QTimer.singleShot(400, lambda: setattr(self, '_sliderSeeking', False))
+        QtCore.QTimer.singleShot(400, self._endSliderSeek)
+
+    #same 400ms delay as the slider-seeking flag, so the last seek finishes before audio returns
+    def _endSliderSeek(self):
+        self._sliderSeeking = False
+        self.player.muteForScrub(False)
+        #an item that ran out during the drag must not be resumed
+        if self._scrubWasPlaying and not self.player.isEOF():
+            self.player.setPaused(False)
+        self._scrubWasPlaying = False
 
     def _onSliderMoved(self, pos):
         if self.player.streamData:
@@ -1330,9 +1372,8 @@ class MainFrame(QtWidgets.QMainWindow):
         self.playlistPanel.requestPrev.connect(self.player.prevTrack)
         self.playlistPanel.requestNext.connect(self.player.nextTrack)
         self.playlistPanel.requestNew.connect(self._onPlaylistNew)
-        self.playlistPanel.requestPlayToggle.connect(self.playVideo)
+        self.playlistPanel.requestShow.connect(self.runShow)
         self.playlistPanel.playlistModified.connect(lambda: setattr(self, '_panelDirty', True))
-        self.player.syncPlayStatus.connect(self.playlistPanel.setPlaying)
         QtCore.QTimer.singleShot(10, lambda: self._switchStream(self.player.filePath))
 
     def _onPlaylistPlay(self, idx, run=False):

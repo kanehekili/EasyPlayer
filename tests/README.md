@@ -57,10 +57,10 @@ EASYPLAYER_SKIP_GUI=1 python3 -m unittest discover -s tests
 |------|----------------|
 | `support.py` | shared bootstrap: offscreen Qt, `src/` on the path, generated media fixtures, and the stub player used by the playback tests |
 | `test_zoom.py` | Ctrl+wheel zoom geometry, drag-pan, the hand cursor, and `ImageOverlay` rendering checked pixel by pixel |
-| `test_playback.py` | browse vs show: navigation lands per-type (video plays once, still holds), play runs the list, follow governs advancing |
+| `test_playback.py` | browse vs show: navigation lands per-type (video plays once, still holds), `follow` governs advancing and survives a pause |
 | `test_media.py` | extension sets, file dialog filter, folder scan, ffmpeg still fallback, and every `icomap.json` entry resolving to a loadable icon |
 | `test_loader.py` | `Player.startPlayingList` and the next/prev wrap-around against a **real** libmpv |
-| `test_playvideo.py` | which branch `MainFrame.playVideo` takes, and that a panel double-click is navigation while the play button dictates a run |
+| `test_playvideo.py` | the two toolbar buttons: play is transport only (pause/resume, replay a finished video, greyed out on a browsed still), the slideshow button runs the list from the selection or restarts it at the end, and toggles show mode off again while a show is running |
 | `test_title.py` | what the window title shows, and why streams are excluded |
 | `test_decoder.py` | `MediaKind` classification, `hasVideoTrack` against mpv's `'auto'`, Intel GPU detection, and the per-item hardware/software decoder choice |
 | `test_audiodisplay.py` | spectrum vs cover vs nothing: capture failure falling back to the cover, pause restoring it, stills never starting capture, and the monitor-device lookup |

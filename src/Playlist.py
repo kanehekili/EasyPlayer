@@ -189,7 +189,7 @@ class PlaylistPanel(QtWidgets.QFrame):
     requestPrev      = pyqtSignal()
     requestNext      = pyqtSignal()
     requestNew       = pyqtSignal()
-    requestPlayToggle = pyqtSignal()
+    requestShow      = pyqtSignal()
     playlistModified = pyqtSignal()     # contents changed (dirty flag)
 
     def __init__(self, parent=None, sourcePath=None):
@@ -223,7 +223,8 @@ class PlaylistPanel(QtWidgets.QFrame):
         self.btnNew  = mkbtn("newList",  "New playlist")
         self.btnPrev = mkbtn("prev",     "Previous track  (Ctrl+Left)")
         self.btnNext = mkbtn("next",     "Next track  (Ctrl+Right)")
-        self.btnPlay = mkbtn("playStart", "Play / Pause  (Space)")
+        self.btnShow = mkbtn("slideshow", "Play the list from here")
+        self.btnShow.setCheckable(True)
         self.btnAdd  = mkbtn("addFile",  "Add files")
         self.btnDel  = mkbtn("delItem",  "Remove selected")
         self.btnSave = mkbtn("saveList", "Save playlist as .m3u")
@@ -231,7 +232,7 @@ class PlaylistPanel(QtWidgets.QFrame):
         for b in (self.btnNew, self.btnPrev, self.btnNext):
             btnBar.addWidget(b)
         btnBar.addStretch()
-        btnBar.addWidget(self.btnPlay)
+        btnBar.addWidget(self.btnShow)
         btnBar.addStretch()
         for b in (self.btnAdd, self.btnDel, self.btnSave):
             btnBar.addWidget(b)
@@ -243,7 +244,7 @@ class PlaylistPanel(QtWidgets.QFrame):
         self.btnNew.clicked.connect(self._onNew)
         self.btnPrev.clicked.connect(self.requestPrev)
         self.btnNext.clicked.connect(self.requestNext)
-        self.btnPlay.clicked.connect(self.requestPlayToggle)
+        self.btnShow.clicked.connect(self.requestShow)
         self.btnAdd.clicked.connect(self._onAddFiles)
         self.btnDel.clicked.connect(self._onDeleteSelected)
         self.btnSave.clicked.connect(self._onSave)
@@ -285,9 +286,8 @@ class PlaylistPanel(QtWidgets.QFrame):
         self.btnPrev.setEnabled(enabled)
         self.btnNext.setEnabled(enabled)
 
-    def setPlaying(self, isPlaying):
-        ico = "playPause" if isPlaying else "playStart"
-        self.btnPlay.setIcon(QtGui.QIcon(_icomap.ico(ico)))
+    def setShowRunning(self, running):
+        self.btnShow.setChecked(running)
 
     def getPaths(self):
         return list(self._paths)

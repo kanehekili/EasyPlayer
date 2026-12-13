@@ -1,7 +1,7 @@
 # EasyPlayer
-Version 1.7.0
+Version 1.7.1
 
-![Download](https://github.com/kanehekili/EasyPlayer/releases/download/1.7.0/easyplayer1.7.0.tar)
+![Download](https://github.com/kanehekili/EasyPlayer/releases/download/1.7.1/easyplayer1.7.1.tar)
 
 A simple video and audio player based on mpv and QT6 . It is a spin off of my VideoCut app. It handles pictures, plays videos and audio files.
 
@@ -40,9 +40,12 @@ If you are running a DE with GTK/Gnome (as opposed to LXQT or KDE)  you might se
     * Only the file you opened is shown; nothing advances on its own
     * Next/Prev step to the next or previous picture/video (green arrows, or Ctrl+Left / Ctrl+Right) - a video plays at once and stops at its end, an image waits
     * Next/Prev wrap around at the ends of the list; a running slideshow still stops at the last item
-    * Press play to run through the rest of the folder as a slideshow (videos included)
     * Window title and info line follow the file currently shown
-* Slideshow with configurable timeout
+* Two separate buttons for two separate jobs, side by side in the toolbar and in the playlist panel:
+    * Play (the blue circle) is transport only - pause or resume whatever is on screen, or start a finished video over. It never jumps to another file
+    * Slideshow (the screen-with-a-play-button next to it) runs the whole list: from the item you selected in the panel, from the top if nothing is selected, or from the top again once the list has reached its end. Press it again while a show is running to stop it from advancing - the current picture or video is left alone, it just won't move on by itself any more
+    * The slideshow button stays pressed-in for as long as a show is running, in the toolbar and in the panel, so it is always visible which mode you are in
+* Slideshow with configurable timeout (Settings)
 * Zoom with Ctrl + mouse wheel - works for videos and pictures
     * Zooms in on the mouse pointer, from 100% up to 800%
     * While zoomed in, drag with the left mouse button to move the visible section
@@ -138,6 +141,10 @@ Then start the app with `python3 EasyPlayer.py` from the `src` folder. Without t
 Building the packages with `gradle build_all` always needs VideoCut next to this project - copying the single file is enough to run it, not to build it.
 
 ### Changes 
+13.12.2026
+* Fix searchbar frame jitter and audio handling
+* Added slideshow button 
+
 05.12.2026
 * Hardware decoder for Intel GPU /EGL support
 

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Oxygen-style slideshow icon for EasyPlayer: projection screen with a play button.
+     SVG Tiny 1.2 safe: gradients only, no filters (QtSvg ignores <filter>). -->
+<!-- viewBox frames the artwork's own bounding box rather than a 64-unit square,
+     so the icon fills the canvas like the neighbouring PNGs. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="4 6 56 56.5">
+
+  <defs>
+    <linearGradient id="roller" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"    stop-color="#cfe8fb"/>
+      <stop offset="0.18" stop-color="#8ec6f0"/>
+      <stop offset="0.52" stop-color="#3a8ccd"/>
+      <stop offset="0.56" stop-color="#2f7cbd"/>
+      <stop offset="1"    stop-color="#1b5f9b"/>
+    </linearGradient>
+
+    <linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"    stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#f4f7fa"/>
+      <stop offset="1"    stop-color="#dde6ef"/>
+    </linearGradient>
+
+    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"    stop-color="#ff7b7b"/>
+      <stop offset="0.45" stop-color="#e5242f"/>
+      <stop offset="1"    stop-color="#a8101a"/>
+    </linearGradient>
+
+    <linearGradient id="knob" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"   stop-color="#9fd2f6"/>
+      <stop offset="1"   stop-color="#2878b8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- canvas sheet -->
+  <rect x="9.5" y="12" width="45" height="35" fill="url(#canvas)" stroke="#9fb3c6" stroke-width="1"/>
+
+  <!-- top roller -->
+  <rect x="4.5" y="6.5" width="55" height="7" rx="3.5" fill="url(#roller)" stroke="#164f82" stroke-width="1"/>
+  <rect x="7" y="8" width="50" height="1.8" rx="0.9" fill="#ffffff" opacity="0.45"/>
+
+  <!-- bottom roller -->
+  <rect x="4.5" y="46.5" width="55" height="7" rx="3.5" fill="url(#roller)" stroke="#164f82" stroke-width="1"/>
+  <rect x="7" y="48" width="50" height="1.8" rx="0.9" fill="#ffffff" opacity="0.45"/>
+
+  <!-- pull cord -->
+  <rect x="31.2" y="53.5" width="1.6" height="4" fill="#2878b8"/>
+  <circle cx="32" cy="59.5" r="2.6" fill="url(#knob)" stroke="#164f82" stroke-width="1"/>
+
+  <!-- play button -->
+  <circle cx="32" cy="29.5" r="11" fill="none" stroke="url(#ring)" stroke-width="3.6"/>
+  <path d="M 28.2,23.6 L 38.4,29.5 L 28.2,35.4 Z" fill="url(#ring)"/>
+</svg>
