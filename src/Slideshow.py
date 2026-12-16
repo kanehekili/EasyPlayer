@@ -68,22 +68,36 @@ class ImageOverlay(QtWidgets.QWidget):
             return self._pixmap.width(), self._pixmap.height()
         return None, None
 
+    #source rect on screen and where it lands - fit, scaled by factor, shifted by pan
+    def _mapping(self):
+        srcW, srcH = self.imageSize()
+        w, h = self.width(), self.height()
+        if not srcW or w < 1 or h < 1:
+            return None, None
+        fit = min(w / srcW, h / srcH)
+        sizeX, sizeY = srcW * fit * self._factor, srcH * fit * self._factor
+        startX = (w - sizeX) / 2 + self._panX * sizeX
+        startY = (h - sizeY) / 2 + self._panY * sizeY
+        u0, u1 = self._visibleRange(startX, sizeX, w)
+        v0, v1 = self._visibleRange(startY, sizeY, h)
+        src = QtCore.QRectF(u0 * srcW, v0 * srcH, (u1 - u0) * srcW, (v1 - v0) * srcH)
+        dst = QtCore.QRectF(startX + u0 * sizeX, startY + v0 * sizeY,
+                            (u1 - u0) * sizeX, (v1 - v0) * sizeY)
+        return src, dst
+
+    #the picture on screen at its own resolution - no borders, no scaling
+    def visibleImage(self):
+        src, _ = self._mapping()
+        if src is None:
+            return None
+        return self._pixmap.copy(src.toAlignedRect()).toImage()
+
     def paintEvent(self, event):
         painter = QtGui.QPainter(self)
         painter.fillRect(self.rect(), QtCore.Qt.GlobalColor.black)
-        srcW, srcH = self.imageSize()
-        w, h = self.width(), self.height()
-        if srcW and w > 0 and h > 0:
+        src, dst = self._mapping()
+        if src is not None:
             painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, True)
-            fit = min(w / srcW, h / srcH)
-            sizeX, sizeY = srcW * fit * self._factor, srcH * fit * self._factor
-            startX = (w - sizeX) / 2 + self._panX * sizeX
-            startY = (h - sizeY) / 2 + self._panY * sizeY
-            u0, u1 = self._visibleRange(startX, sizeX, w)
-            v0, v1 = self._visibleRange(startY, sizeY, h)
-            src = QtCore.QRectF(u0 * srcW, v0 * srcH, (u1 - u0) * srcW, (v1 - v0) * srcH)
-            dst = QtCore.QRectF(startX + u0 * sizeX, startY + v0 * sizeY,
-                                (u1 - u0) * sizeX, (v1 - v0) * sizeY)
             painter.drawPixmap(dst, self._pixmap, src)
         painter.end()
 

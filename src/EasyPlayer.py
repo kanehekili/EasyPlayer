@@ -27,9 +27,14 @@ from PyQt6.QtGui import QOpenGLContext, QCloseEvent
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import QByteArray, pyqtSignal, pyqtSlot, QThread
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+try:
+    from PyQt6.QtOpenGL import QOpenGLFramebufferObject
+except ImportError:
+    QOpenGLFramebufferObject = None  #no offscreen render - the displayed frame remains
 from lib.mpv import MPV, MpvGlGetProcAddressFn, MpvRenderContext
 from FFMPEGTools import  FFStreamProbe, OSTools, ConfigAccessor, GPUTools
 import sys, json, FFMPEGTools, getopt, traceback, locale, re, math
+from datetime import datetime
 from enum import Enum
 from threading import Condition
 from QtTools import SliderThread, installSigIntHandler
@@ -566,10 +571,95 @@ class Player(QOpenGLWidget):
             return OSTools().getDirectory(self.filePath)
         return OSTools().getHomeDirectory()
 
+    #display size of the decoded frame, (0,0) until the first one arrives
+    def videoSize(self):
+        params = self.mpv.video_out_params or {}
+        return params.get("dw") or 0, params.get("dh") or 0
+
+    #runs func with the subtitles out of the picture
+    def _withoutOverlays(self, func):
+        subtitles = self.mpv.sub_visibility
+        self.mpv.sub_visibility = False
+        try:
+            return func()
+        finally:
+            self.mpv.sub_visibility = subtitles
+
+    #the current frame as a QImage, rendered offscreen at the given size
+    def _grabFrame(self, width, height):
+        if self.ctx is None or QOpenGLFramebufferObject is None or width < 1 or height < 1:
+            return None
+        return self._withoutOverlays(lambda: self._renderToFbo(width, height))
+
+    def _renderToFbo(self, width, height):
+        self.makeCurrent()
+        fbo = QOpenGLFramebufferObject(QtCore.QSize(width, height))
+        try:
+            self.ctx.render(flip_y=True,
+                            opengl_fbo={'w': width, 'h': height, 'fbo': fbo.handle()})
+            return fbo.toImage()
+        finally:
+            del fbo
+            self.doneCurrent()
+
+    #what the widget shows right now, at widget size - needs no FBO of our own
+    def _grabDisplayedFrame(self):
+        if self.ctx is None:
+            return None
+        return self._withoutOverlays(self.grabFramebuffer)
+
+    #a single color all over means the source rendered nothing we can use
+    def _isFlatImage(self, image):
+        stepX = max(1, image.width() // 8)
+        stepY = max(1, image.height() // 8)
+        colors = {image.pixel(x, y)
+                  for x in range(0, image.width(), stepX)
+                  for y in range(0, image.height(), stepY)}
+        return len(colors) < 2
+
+    #mpv's own screenshot command cannot read a vaapi surface - the GL widget always can
+    def screenshotImage(self):
+        flat = None
+        for source in (lambda: self._grabFrame(*self.videoSize()), self._grabDisplayedFrame):
+            try:
+                image = source()
+            except Exception:
+                Log.info("screenshot source failed - taking the next one")
+                continue
+            if image is None or image.isNull():
+                continue
+            if not self._isFlatImage(image):
+                return image
+            if flat is None:
+                flat = image  #a black frame is a frame - keep it, but keep looking
+        return flat
+
+    #stills and video land next to their file - a stream has none, so it goes home
+    def _shotBasePath(self):
+        path = self.mpv.path or self.filePath
+        if not path or '://' in path:
+            return OSTools().joinPathes(OSTools().getHomeDirectory(), AppName)
+        return OSTools().getPathWithoutExtension(path)
+
+    #the frame's own time, so two shots of one film are two files
+    def _frameStamp(self):
+        pos = int(self._timePos or 0)
+        return '%02d-%02d-%02d' % (pos // 3600, pos % 3600 // 60, pos % 60)
+
     def takeScreenShot(self):
-        currentPath = OSTools().getPathWithoutExtension(self.filePath);
-        path = currentPath + str(self.duration) + '.jpg'
-        self.mpv.screenshot_to_file(path, includes="video")       
+        """mpv renders the video, ImageOverlay renders the stills - each one is
+        grabbed where it is drawn, and named after what identifies it"""
+        if self.kind is MediaKind.STILL:
+            image = self._imageOverlay.visibleImage()
+            stamp = datetime.now().strftime("%y%m%d-%H%M%S")
+        else:
+            image = self.screenshotImage()
+            stamp = self._frameStamp()
+        if image is None or image.isNull():
+            Log.info("no screenshot source delivered a picture")
+            return None
+        path = self._shotBasePath() + "_" + stamp + '.jpg'
+        return path if image.save(path) else None
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """free mpv_context and terminate player before closing the widget"""
@@ -1002,7 +1092,11 @@ class MainFrame(QtWidgets.QMainWindow):
         self.player.onError.connect(self._onPlayerError)
 
     def takeScreenShot(self):
-        self.player.takeScreenShot()
+        path = self.player.takeScreenShot()
+        if path:
+            self.getMessageDialog("Screenshot saved at:", path).show()
+        else:
+            self.getErrorDialog("Screenshot failed", "No picture could be taken from this frame", "").show()
 
     def _openMediaSettings(self):
         dlg = SettingsDialog(self, self.settings)
@@ -1530,6 +1624,20 @@ class MainFrame(QtWidgets.QMainWindow):
         layout.setSizeConstraint(QtWidgets.QLayout.SizeConstraint.SetFixedSize)
         layout.addWidget(label)
         return dlg        
+
+    def getMessageDialog(self, text, infoText):
+        dlg = QtWidgets.QMessageBox(self)
+        dlg.setIcon(QtWidgets.QMessageBox.Icon.Information)
+        dlg.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
+        dlg.setWindowTitle("Notice")
+        dlg.setText(text)
+        dlg.setInformativeText(infoText)
+        dlg.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Ok)
+        # Workaround to resize a qt dialog. WTF!
+        spacer = QtWidgets.QSpacerItem(300, 0, QtWidgets.QSizePolicy.Policy.Minimum, QtWidgets.QSizePolicy.Policy.Expanding)
+        layout = dlg.layout()
+        layout.addItem(spacer, layout.rowCount(), 0, 1, layout.columnCount())
+        return dlg
 
     def getErrorDialog(self, text, infoText, detailedText):
         dlg = QtWidgets.QMessageBox(self)
