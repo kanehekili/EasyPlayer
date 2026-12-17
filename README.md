@@ -1,7 +1,7 @@
 # EasyPlayer
-Version 1.7.2
+Version 1.8.0
 
-![Download](https://github.com/kanehekili/EasyPlayer/releases/download/1.7.2/easyplayer1.7.2.tar)
+![Download](https://github.com/kanehekili/EasyPlayer/releases/download/1.8.0/easyplayer1.8.0.tar)
 
 A simple video and audio player based on mpv and QT6 . It is a spin off of my VideoCut app. It handles pictures, plays videos and audio files.
 
