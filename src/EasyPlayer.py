@@ -957,44 +957,49 @@ class MainFrame(QtWidgets.QMainWindow):
     def initUI(self):
         # ##the actions
         
-        self.loadAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("loadAction")), 'Load media file (CRTL+L)', self)
+        self.loadAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("loadAction")), self.tr('Load media file (Ctrl+L)'), self)
         self.loadAction.setShortcut('Ctrl+L')
         self.loadAction.triggered.connect(self.loadFile)
         
-        self.playAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("playStart")), 'Play media (toggle with space)', self)
+        self.playAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("playStart")), self.tr('Play media (toggle with space)'), self)
         self.shortcutPlay = QtGui.QShortcut(QtGui.QKeySequence("Space"), self)
         self.shortcutPlay.setContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         self.shortcutPlay.activated.connect(self.playVideo)
         self.playAction.triggered.connect(self.playVideo)
 
-        self.showAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("slideshow")), 'Play the list from the selected item', self)
+        self.showAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("slideshow")), self.tr('Play the list from the selected item'), self)
         self.showAction.setCheckable(True)
         self.showAction.triggered.connect(self.runShow)
 
-        self.stopAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("stopAction")), 'Stop (pause and leave fullscreen)', self)
+        self.stopAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("stopAction")), self.tr('Stop (pause and leave fullscreen)'), self)
         self.stopAction.triggered.connect(self.stopVideo)
 
-        self.prevAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("prev")), 'Previous picture/video (Ctrl+Left)', self)
+        self.prevAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("prev")), self.tr('Previous picture/video (Ctrl+Left)'), self)
         self.prevAction.triggered.connect(self.player.prevTrack)
         self.prevAction.setEnabled(False)
 
-        self.nextAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("next")), 'Next picture/video (Ctrl+Right)', self)
+        self.nextAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("next")), self.tr('Next picture/video (Ctrl+Right)'), self)
         self.nextAction.triggered.connect(self.player.nextTrack)
         self.nextAction.setEnabled(False)
 
-        self.infoAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("infoAction")), 'Codec info (Crtl+I)', self)
+        self.infoAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("infoAction")), self.tr('Codec info (Ctrl+I)'), self)
         self.infoAction.setShortcut('Ctrl+I')
         self.infoAction.triggered.connect(self.showCodecInfo)
 
-        self.photoAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("photoAction")), 'Take screenshot (Crtl+P)', self)
+        self.photoAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("photoAction")), self.tr('Take screenshot (Ctrl+P)'), self)
         self.photoAction.setShortcut('Ctrl+P')
         self.photoAction.triggered.connect(self.takeScreenShot)
 
-        self.fsAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("fullscreen")), 'Fullscreen (F11 and ESC)', self)
+        self.rotateAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("rotateAction")), self.tr('Rotate picture (Ctrl+R)'), self)
+        self.rotateAction.setShortcut('Ctrl+R')
+        self.rotateAction.setEnabled(False)
+        self.rotateAction.triggered.connect(self.rotatePicture)
+
+        self.fsAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("fullscreen")), self.tr('Fullscreen (F11 and ESC)'), self)
         self.fsAction.setShortcut('F11')
         self.fsAction.triggered.connect(self._setFullscreen)
 
-        self.mediaSettings = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("mediaSettings")), 'Settings', self)
+        self.mediaSettings = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("mediaSettings")), self.tr('Settings'), self)
         self.mediaSettings.setShortcut('Ctrl+T')
         self.mediaSettings.triggered.connect(self._openMediaSettings)
 
@@ -1006,7 +1011,7 @@ class MainFrame(QtWidgets.QMainWindow):
         self.shortcutNext.setContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         self.shortcutNext.activated.connect(self.player.nextTrack)
 
-        self.playlistPanelAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("playlistPanel")), 'Playlist panel (Ctrl+Shift+L)', self)
+        self.playlistPanelAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("playlistPanel")), self.tr('Playlist panel (Ctrl+Shift+L)'), self)
         self.playlistPanelAction.setCheckable(True)
         self.playlistPanelAction.setShortcut('Ctrl+Shift+L')
         self.playlistPanelAction.toggled.connect(self.playlistPanel.setVisible)
@@ -1015,7 +1020,7 @@ class MainFrame(QtWidgets.QMainWindow):
         #items arrive in _updateLang, after the first show - keep it fitting them
         self.languagebox.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.languagebox.currentTextChanged.connect(self._onLanguageChanged)
-        self.languagebox.setToolTip("Select audio")
+        self.languagebox.setToolTip(self.tr("Select audio"))
 
         '''
         self.eqAction = QtGui.QAction(QtGui.QIcon(ICOMAP.ico("eq")), 'Spectrum analyzer', self)
@@ -1034,6 +1039,7 @@ class MainFrame(QtWidgets.QMainWindow):
         self.toolbar.addAction(self.nextAction)
         self.toolbar.addAction(self.infoAction)
         self.toolbar.addAction(self.photoAction)
+        self.toolbar.addAction(self.rotateAction)
         self.toolbar.addSeparator()
         self.toolbar.addAction(self.mediaSettings)
         self.toolbar.addWidget(self.languagebox)
@@ -1070,7 +1076,7 @@ class MainFrame(QtWidgets.QMainWindow):
         self.ui_InfoLabel.setStyleSheet("QLabel { background: transparent; border: none; }")
         self.ui_InfoLabel.setText("0")
         self.ui_InfoLabel.setAlignment(QtCore.Qt.AlignmentFlag.AlignVCenter | QtCore.Qt.AlignmentFlag.AlignRight)
-        self.ui_InfoLabel.setToolTip("Infos about the media position")
+        self.ui_InfoLabel.setToolTip(self.tr("Infos about the media position"))
         rowLayout.addWidget(self.ui_NowPlaying)
         rowLayout.addWidget(self.ui_InfoLabel)
 
@@ -1094,9 +1100,17 @@ class MainFrame(QtWidgets.QMainWindow):
     def takeScreenShot(self):
         path = self.player.takeScreenShot()
         if path:
-            self.getMessageDialog("Screenshot saved at:", path).show()
+            self.getMessageDialog(self.tr("Screenshot saved at:"), path).show()
         else:
-            self.getErrorDialog("Screenshot failed", "No picture could be taken from this frame", "").show()
+            self.getErrorDialog(self.tr("Screenshot failed"), self.tr("No picture could be taken from this frame"), "").show()
+
+    def rotatePicture(self):
+        failed = self.slideshowCtrl.rotate(90)
+        if failed:
+            self.getErrorDialog(self.tr("Rotation not saved"),
+                                self.tr("%s keeps its old orientation") % (failed),
+                                self.tr("JPEG and TIFF need exiv2 installed. HEIC and AVIF "
+                                        "cannot be written at all - the turn stays on screen.")).show()
 
     def _openMediaSettings(self):
         dlg = SettingsDialog(self, self.settings)
@@ -1143,8 +1157,11 @@ class MainFrame(QtWidgets.QMainWindow):
         self.player.hideImage()
         isAudio = self.player.isAudioOnly
         isVideo = not isAudio
+        path = self.player.mpv.path
+        isStill = bool(path) and self.slideshowCtrl.isPicture(path)
         self.languagebox.setEnabled(isVideo)
         self.photoAction.setEnabled(isVideo)
+        self.rotateAction.setEnabled(isStill)
         hasPlaylist = self.player.isPlaylist and len(self.player.mpv.playlist) > 1
         self._setNavEnabled(hasPlaylist)
         if not hasPlaylist:
@@ -1154,8 +1171,7 @@ class MainFrame(QtWidgets.QMainWindow):
                 self.playlistPanel.highlightIndex(self.player.mpv.playlist_pos)
             except Exception:
                 pass
-        path = self.player.mpv.path
-        if path and self.slideshowCtrl.isPicture(path):
+        if isStill:
             self.player.spectrumCtrl.stopCapture()
             self.slideshowCtrl.onTrackChanged(path)
             self.playback.onItemLoaded()
@@ -1172,20 +1188,21 @@ class MainFrame(QtWidgets.QMainWindow):
 
 
     def _updateLang(self, streamData):
+        mute = self.tr("Mute")  # the combo shows the mapping keys - both sides translate together
         self.languagebox.blockSignals(True)
         self.languagebox.clear()
         if not streamData:
             self.audioMapping = {}
-            self.audioMapping["Mute"] = (0, 0)
-            self.languagebox.addItem("Mute")
+            self.audioMapping[mute] = (0, 0)
+            self.languagebox.addItem(mute)
         else:
             self.audioMapping = streamData.getLanguageMapping()
             audioCount = len(streamData.allAudioStreams())
-            self.audioMapping["Mute"] = (0, 0)
+            self.audioMapping[mute] = (0, 0)
             akeys = [k for k in self.audioMapping.keys() if self.audioMapping[k][0] >= 0 ]
             if len(akeys) == 1 and audioCount > 0:
                 self.audioMapping["AudioPlay"] = (1, 0)
-                akeys = ["AudioPlay", "Mute"]
+                akeys = ["AudioPlay", mute]
 
             self.languagebox.addItems(akeys)
         self.languagebox.blockSignals(False)
@@ -1213,7 +1230,7 @@ class MainFrame(QtWidgets.QMainWindow):
         
         self.ui_Slider.setMinimum(0)
         self.ui_Slider.setMaximum(self.SLIDER_RESOLUTION)
-        self.ui_Slider.setToolTip("Time track")
+        self.ui_Slider.setToolTip(self.tr("Time track"))
         self.ui_Slider.setTickInterval(0)
         self.ui_Slider.valueChanged.connect(self._onSliderMoved)
         self.ui_Slider.sliderPressed.connect(self._onSliderPressed)
@@ -1233,6 +1250,7 @@ class MainFrame(QtWidgets.QMainWindow):
     def _showIdleIcon(self):
         iconPath = OSTools().joinPathes(WORK_DIR, "icons", "easyPlay.png")
         self.player.showImage(iconPath)
+        self.rotateAction.setEnabled(False)  # the idle icon is not the user's picture
         self._syncTransportActions()
 
     def _makeLayout(self):
@@ -1256,13 +1274,13 @@ class MainFrame(QtWidgets.QMainWindow):
     
     def loadFile(self):
         fileFilter = (
-            f"Media & Playlists ({self.playlistManager.formatExts(MEDIA_EXTENSIONS | PICTURE_EXTENSIONS | PLAYLIST_EXTENSIONS)})"
-            f";;Audio & Video ({self.playlistManager.formatExts(MEDIA_EXTENSIONS)})"
-            f";;Pictures ({self.playlistManager.formatExts(PICTURE_EXTENSIONS)})"
-            f";;Playlists ({self.playlistManager.formatExts(PLAYLIST_EXTENSIONS)})"
-            f";;All files (*)"
+            self.tr("Media & Playlists ({})").format(self.playlistManager.formatExts(MEDIA_EXTENSIONS | PICTURE_EXTENSIONS | PLAYLIST_EXTENSIONS))
+            + ";;" + self.tr("Audio & Video ({})").format(self.playlistManager.formatExts(MEDIA_EXTENSIONS))
+            + ";;" + self.tr("Pictures ({})").format(self.playlistManager.formatExts(PICTURE_EXTENSIONS))
+            + ";;" + self.tr("Playlists ({})").format(self.playlistManager.formatExts(PLAYLIST_EXTENSIONS))
+            + ";;" + self.tr("All files (*)")
         )
-        result = QtWidgets.QFileDialog.getOpenFileName(parent=self, directory=self.playlistManager.getLastDir(), caption="Load Media", filter=fileFilter)
+        result = QtWidgets.QFileDialog.getOpenFileName(parent=self, directory=self.playlistManager.getLastDir(), caption=self.tr("Load Media"), filter=fileFilter)
         if result[0]:
             fn = self.__encodeQString(result)
             self.playlistManager.setLastDir(fn)
@@ -1294,18 +1312,32 @@ class MainFrame(QtWidgets.QMainWindow):
             return
         except:
             self._showIdleIcon()
-            self.getErrorDialog("Invalid file", "%s is not a known media file" % (fn), "-").show()
+            self.getErrorDialog(self.tr("Invalid file"), self.tr("%s is not a known media file") % (fn), "-").show()
     
     def _playFolderOf(self, fn):
-        """Opened from the file manager: show this one file, but queue its whole
-        folder tree so next/prev work. Nothing advances until play is pressed."""
-        paths = self.playlistManager.scanTree(fn)
-        if fn not in paths:
-            Log.info("Folder scan of %s found %d files, none of them the opened one - queueing it alone", fn,len(paths))
-            paths = [fn]
-        idx = paths.index(fn)
-        root = OSTools().getDirectory(fn)
+        """Opened from the file manager or typed into the file dialog: show this
+        one file, but queue its whole folder tree so next/prev work. A folder, a
+        typed name or a stale path owns no file of its own - that plays the
+        folder from its first entry. Nothing advances until play is pressed."""
+        isDir = OSTools().isDirectory(fn)
+        root = fn if isDir else OSTools().getDirectory(fn)
         name = OSTools().getFileNameOnly(root)
+        paths = self.playlistManager.scanTree(fn)
+        if not paths:
+            Log.info("No media in %s", root)
+            self.playlistPanel.setTracks([], name, sourcePath=None, rootDir=root)
+            self._panelDirty = False
+            self._showIdleIcon()
+            return
+        if fn in paths:
+            idx = paths.index(fn)
+        elif OSTools().fileExists(fn):
+            #an extension the scan does not know - ffmpeg may still decode it
+            Log.info("%s is no known media file - queueing it alone", fn)
+            paths, idx = [fn], 0
+        else:
+            Log.info("%s does not exist - playing its folder instead", fn)
+            idx = 0
         self.playlistPanel.setTracks(paths, name, sourcePath=None, rootDir=root)
         self._panelDirty = False
         self.player.isPlaylist = True
@@ -1377,7 +1409,7 @@ class MainFrame(QtWidgets.QMainWindow):
             if self.player.isAudioOnly and not self.slideshowCtrl.isShowingStill():
                 self.audioDisplayCtrl.update()
                 if not HAS_SPECTRUM:
-                    self.ui_NowPlaying.setText("Spectrum analyzer not available — install numpy")
+                    self.ui_NowPlaying.setText(self.tr("Spectrum analyzer not available — install numpy"))
         else:
             self.__enableActionsOnVideoPlay(True)
             self.playAction.setIcon(QtGui.QIcon(ICOMAP.ico("playStart")))
@@ -1442,7 +1474,7 @@ class MainFrame(QtWidgets.QMainWindow):
     def _onPlayerError(self, errorMsg):
         Log.error("MPV error: %s", errorMsg)
         self._showIdleIcon()
-        self.getErrorDialog("Invalid file", "Not a valid codec found", errorMsg).show()
+        self.getErrorDialog(self.tr("Invalid file"), self.tr("Not a valid codec found"), errorMsg).show()
     
     def __enableActionsOnVideoPlay(self, enable):
         self.loadAction.setEnabled(enable)
@@ -1526,13 +1558,13 @@ class MainFrame(QtWidgets.QMainWindow):
             if streamData is None:
                 path = self.player.mpv.path
                 if not path:
-                    self.getErrorDialog("No info", "No stream info available", "").show()
+                    self.getErrorDialog(self.tr("No info"), self.tr("No stream info available"), "").show()
                     return
                 try:
                     streamData = FFStreamProbe(path)
                     self.player.streamData = streamData
                 except IOError:
-                    self.getErrorDialog("No info", "Could not read stream info", "").show()
+                    self.getErrorDialog(self.tr("No info"), self.tr("Could not read stream info"), "").show()
                     return
             container = streamData.formatInfo;
             videoData = streamData.getVideoStream()
@@ -1609,13 +1641,13 @@ class MainFrame(QtWidgets.QMainWindow):
 
         except:
             Log.exception("Invalid codec format")
-            textDS = "<br> File is broken. Please select a valid file" #No idea how this can happen. 
+            textDS = "<br> " + self.tr("File is broken. Please select a valid file") #No idea how this can happen.
         self.__getInfoDialog(textDS).show()
 
     def __getInfoDialog(self, text):
         dlg = QtWidgets.QDialog(self)
         dlg.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
-        dlg.setWindowTitle("Media Info")
+        dlg.setWindowTitle(self.tr("Media Info"))
         layout = QtWidgets.QVBoxLayout(dlg)
         label = QtWidgets.QLabel(text)
         label.sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
@@ -1629,7 +1661,7 @@ class MainFrame(QtWidgets.QMainWindow):
         dlg = QtWidgets.QMessageBox(self)
         dlg.setIcon(QtWidgets.QMessageBox.Icon.Information)
         dlg.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
-        dlg.setWindowTitle("Notice")
+        dlg.setWindowTitle(self.tr("Notice"))
         dlg.setText(text)
         dlg.setInformativeText(infoText)
         dlg.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Ok)
@@ -1643,7 +1675,7 @@ class MainFrame(QtWidgets.QMainWindow):
         dlg = QtWidgets.QMessageBox(self)
         dlg.setIcon(QtWidgets.QMessageBox.Icon.Warning)
         dlg.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
-        dlg.setWindowTitle("Error")
+        dlg.setWindowTitle(self.tr("Error"))
         dlg.setText(text)
         dlg.setInformativeText(infoText)
         dlg.setDetailedText(detailedText)
@@ -1787,12 +1819,12 @@ class SettingsDialog(QtWidgets.QDialog):
 
     def init_ui(self):
         self.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
-        self.setWindowTitle("Settings")
+        self.setWindowTitle(self.tr("Settings"))
 
         outBox = QtWidgets.QVBoxLayout()
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         versionBox = QtWidgets.QHBoxLayout()
-        lbl = QtWidgets.QLabel("Version:")
+        lbl = QtWidgets.QLabel(self.tr("Version:"))
         ver = QtWidgets.QLabel(Version)
         versionBox.addStretch(1)
         versionBox.addWidget(lbl)
@@ -1802,27 +1834,27 @@ class SettingsDialog(QtWidgets.QDialog):
         frame1 = QtWidgets.QFrame()
         frame1.setFrameStyle(QtWidgets.QFrame.Shape.Box | QtWidgets.QFrame.Shadow.Sunken)
         frame1.setLineWidth(1)
-        frame2 = QtWidgets.QGroupBox("Requires restart")
-       
-        self.showEQ = QtWidgets.QCheckBox("Show EQ - AudioPlay only")
-        self.showEQ.setToolTip("Display an EQ on music")
+        frame2 = QtWidgets.QGroupBox(self.tr("Requires restart"))
+
+        self.showEQ = QtWidgets.QCheckBox(self.tr("Show EQ - AudioPlay only"))
+        self.showEQ.setToolTip(self.tr("Display an EQ on music"))
         self.showEQ.setChecked(self.model.hasEQ())
         self.showEQ.stateChanged.connect(self._onEQChanged)
 
-        spectrumLabel = QtWidgets.QLabel("Spectrum color:")
+        spectrumLabel = QtWidgets.QLabel(self.tr("Spectrum color:"))
         self.spectrumMode = QtWidgets.QComboBox()
         for m in SpectrumOverlay.BAR_COLORS:
             self.spectrumMode.addItem(m)
         self.spectrumMode.setCurrentText(self.model.getSpectrumMode())
         self.spectrumMode.currentTextChanged.connect(self._onSpectrumModeChanged)
 
-        self.showSub = QtWidgets.QCheckBox("Show subtitles")
-        self.showSub.setToolTip("Toggle show subtitles")
+        self.showSub = QtWidgets.QCheckBox(self.tr("Show subtitles"))
+        self.showSub.setToolTip(self.tr("Toggle show subtitles"))
         self.showSub.setChecked(self.model.hasSubtitles())
         self.showSub.stateChanged.connect(self._onSubChanged)
         
-        self.softwareRender = QtWidgets.QCheckBox("Software rendering (slow or virtual hardware)")
-        self.softwareRender.setToolTip("Enables compatibility mode for older or virtual hardware — restart to take effect")
+        self.softwareRender = QtWidgets.QCheckBox(self.tr("Software rendering (slow or virtual hardware)"))
+        self.softwareRender.setToolTip(self.tr("Enables compatibility mode for older or virtual hardware — restart to take effect"))
         self.softwareRender.setChecked(self.model.hasSoftwareRender())
         self.softwareRender.stateChanged.connect(self._onSoftwareRenderChanged)
         if self.runsVirtual and not self.model.hasSoftwareRender():
@@ -1832,26 +1864,25 @@ class SettingsDialog(QtWidgets.QDialog):
             self.softwareRender.setChecked(True)
             self.softwareRender.blockSignals(False)
             self.softwareRender.setEnabled(False)
-            self.softwareRender.setToolTip("Forced by -v for this run - the stored setting is unchanged")
+            self.softwareRender.setToolTip(self.tr("Forced by -v for this run - the stored setting is unchanged"))
 
         # lbl = QtWidgets.QLabel("< Icon theme")
         self.setIconTheme = QtWidgets.QComboBox()
-        themes = ICOMAP.themes()
-        for item in themes:
-            self.setIconTheme.addItem(item)
-        self.setIconTheme.setCurrentText(self.model.iconSet)
-        self.setIconTheme.currentTextChanged.connect(self._onIconThemeChanged)
-        self.setIconTheme.setToolTip("Select icon theme - restart to take effect")
+        for item in ICOMAP.themes():
+            self.setIconTheme.addItem(self._themeLabel(item), item)
+        self.setIconTheme.setCurrentIndex(max(0, self.setIconTheme.findData(self.model.iconSet)))
+        self.setIconTheme.currentIndexChanged.connect(self._onIconThemeChanged)
+        self.setIconTheme.setToolTip(self.tr("Select icon theme - restart to take effect"))
 
         clickBox = QtWidgets.QVBoxLayout(frame1)
         self.slideDuration = QtWidgets.QSpinBox()
         self.slideDuration.setRange(1, 3600)
-        self.slideDuration.setSuffix(" sec")
+        self.slideDuration.setSuffix(self.tr(" sec"))
         self.slideDuration.setValue(self.model.getSlideDuration())
-        self.slideDuration.setToolTip("How long each image is shown in a slideshow playlist")
+        self.slideDuration.setToolTip(self.tr("How long each image is shown in a slideshow playlist"))
         self.slideDuration.valueChanged.connect(self._onSlideDurationChanged)
         slideDurationBox = QtWidgets.QHBoxLayout()
-        slideDurationBox.addWidget(QtWidgets.QLabel("Slideshow image duration:"))
+        slideDurationBox.addWidget(QtWidgets.QLabel(self.tr("Slideshow image duration:")))
         slideDurationBox.addWidget(self.slideDuration)
         slideDurationBox.addStretch(1)
 
@@ -1862,7 +1893,7 @@ class SettingsDialog(QtWidgets.QDialog):
         clickBox.addLayout(slideDurationBox)
 
         iconThemeBox = QtWidgets.QHBoxLayout()
-        iconThemeBox.addWidget(QtWidgets.QLabel("Icon theme:"))
+        iconThemeBox.addWidget(QtWidgets.QLabel(self.tr("Icon theme:")))
         iconThemeBox.addWidget(self.setIconTheme)
 
         subBox = QtWidgets.QVBoxLayout(frame2)
@@ -1888,8 +1919,15 @@ class SettingsDialog(QtWidgets.QDialog):
     def _onSpectrumModeChanged(self, text):
         self.model.setSpectrumMode(text)
 
-    def _onIconThemeChanged(self, text):
-        self.model.setIconSet(text)
+    #the combo shows a name, the config keeps the icomap.json key
+    def _themeLabel(self, key):
+        labels = {"default": self.tr("Normal"),
+                  "flat(light)": self.tr("Flat(light)"),
+                  "flat(dark)": self.tr("Flat(dark)")}
+        return labels.get(key, key)
+
+    def _onIconThemeChanged(self, index):
+        self.model.setIconSet(self.setIconTheme.itemData(index))
 
     def _onSlideDurationChanged(self, seconds):
         self.model.setSlideDuration(seconds)
@@ -2027,6 +2065,21 @@ def getAppIcon():
     return QtGui.QIcon('icons/easyPlay.svg')
 
 
+def _installTranslators(app):
+    """UI language: 'language' in ep.ini wins, else the system locale. There is no
+    setting for it - who wants another language writes language = fr into ep.ini"""
+    name = ep_config.get("language", "")
+    loc = QtCore.QLocale(name) if name else QtCore.QLocale.system()
+    qtDir = QtCore.QLibraryInfo.path(QtCore.QLibraryInfo.LibraryPath.TranslationsPath)
+    app._translators = []  # installTranslator keeps no reference of its own
+    for catalog, directory in ((AppName, OSTools().joinPathes(WORK_DIR, "i18n")), ("qtbase", qtDir)):
+        translator = QtCore.QTranslator()
+        if translator.load(loc, catalog, "_", directory, ".qm"):
+            app.installTranslator(translator)
+            app._translators.append(translator)
+    Log.info("UI language: %s", loc.name())
+
+
 def main():
     try:
         global ICOMAP 
@@ -2058,8 +2111,9 @@ def main():
         # Set the application name (this sets WM_CLASS)
         app.setApplicationName(AppName)
         # Link to your desktop file (important for GNOME)
-        app.setDesktopFileName(AppName)       
-        
+        app.setDesktopFileName(AppName)
+        _installTranslators(app)
+
         locale.setlocale(locale.LC_NUMERIC, "C")
         fn = res["file"]
         if fn is None:

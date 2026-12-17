@@ -64,10 +64,12 @@ def _setLastDir(path):
             pass
 
 
-def _scanTree(startFile):
-    """Every picture/video in the start file's directory tree, sorted."""
+def _scanTree(startPath):
+    """Every picture/video in the start path's directory tree, sorted. A folder
+    is scanned itself; anything else scans the folder it sits in, which is what
+    a typed or stale name falls back to."""
     ostools = OSTools()
-    root = ostools.getDirectory(startFile)
+    root = startPath if ostools.isDirectory(startPath) else ostools.getDirectory(startPath)
     if not root or not ostools.isDirectory(root):
         return []
     return ostools.collectFiles(root, MEDIA_EXTENSIONS | PICTURE_EXTENSIONS)
@@ -146,8 +148,8 @@ class PlaylistManager:
     def formatExts(self, exts):
         return _formatExts(exts)
 
-    def scanTree(self, startFile):
-        return _scanTree(startFile)
+    def scanTree(self, startPath):
+        return _scanTree(startPath)
 
 
 class PlaylistListWidget(QtWidgets.QListWidget):
@@ -207,7 +209,7 @@ class PlaylistPanel(QtWidgets.QFrame):
         layout.setSpacing(4)
 
         self.nameEdit = QtWidgets.QLineEdit()
-        self.nameEdit.setPlaceholderText("Playlist name")
+        self.nameEdit.setPlaceholderText(self.tr("Playlist name"))
         layout.addWidget(self.nameEdit)
 
         btnBar = QtWidgets.QHBoxLayout()
@@ -220,14 +222,14 @@ class PlaylistPanel(QtWidgets.QFrame):
             b.setToolTip(tip)
             return b
 
-        self.btnNew  = mkbtn("newList",  "New playlist")
-        self.btnPrev = mkbtn("prev",     "Previous track  (Ctrl+Left)")
-        self.btnNext = mkbtn("next",     "Next track  (Ctrl+Right)")
-        self.btnShow = mkbtn("slideshow", "Play the list from here")
+        self.btnNew  = mkbtn("newList",  self.tr("New playlist"))
+        self.btnPrev = mkbtn("prev",     self.tr("Previous track  (Ctrl+Left)"))
+        self.btnNext = mkbtn("next",     self.tr("Next track  (Ctrl+Right)"))
+        self.btnShow = mkbtn("slideshow", self.tr("Play the list from here"))
         self.btnShow.setCheckable(True)
-        self.btnAdd  = mkbtn("addFile",  "Add files")
-        self.btnDel  = mkbtn("delItem",  "Remove selected")
-        self.btnSave = mkbtn("saveList", "Save playlist as .m3u")
+        self.btnAdd  = mkbtn("addFile",  self.tr("Add files"))
+        self.btnDel  = mkbtn("delItem",  self.tr("Remove selected"))
+        self.btnSave = mkbtn("saveList", self.tr("Save playlist as .m3u"))
 
         for b in (self.btnNew, self.btnPrev, self.btnNext):
             btnBar.addWidget(b)
@@ -332,8 +334,9 @@ class PlaylistPanel(QtWidgets.QFrame):
 
     def _onAddFiles(self):
         result = QtWidgets.QFileDialog.getOpenFileNames(
-            self, "Add files", _getLastDir(),
-            f"Media & Pictures ({_formatExts(MEDIA_EXTENSIONS | PICTURE_EXTENSIONS)});;All files (*)"
+            self, self.tr("Add files"), _getLastDir(),
+            self.tr("Media & Pictures ({})").format(_formatExts(MEDIA_EXTENSIONS | PICTURE_EXTENSIONS))
+            + ";;" + self.tr("All files (*)")
         )
         if result[0]:
             _setLastDir(result[0][0])
@@ -353,8 +356,8 @@ class PlaylistPanel(QtWidgets.QFrame):
         name = self.nameEdit.text().strip() or "playlist"
         initial = OSTools().joinPathes(_getLastDir(), name + ".m3u")
         result = QtWidgets.QFileDialog.getSaveFileName(
-            self, "Save Playlist", initial,
-            "M3U Playlist (*.m3u);;All files (*)"
+            self, self.tr("Save Playlist"), initial,
+            self.tr("M3U Playlist (*.m3u)") + ";;" + self.tr("All files (*)")
         )
         if not result[0]:
             return

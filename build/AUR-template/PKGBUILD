@@ -16,7 +16,7 @@ package() {
 
   install -Dm 644 *.py           -t "${pkgdir}/opt/easyplayer"
   install -Dm 755 EasyPlayer.py  -t "${pkgdir}/opt/easyplayer"
-  find icons lib -type f \
+  find icons lib i18n -type f \
     -exec install -Dm 644 "{}" "${pkgdir}/opt/easyplayer/{}" \;
 
   install -Dm 644 *.desktop -t "${pkgdir}/usr/share/applications"

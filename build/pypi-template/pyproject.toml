@@ -27,4 +27,5 @@ easyplayer = "easyplayer.EasyPlayer:main"
 easyplayer = [
     "icons/*",
     "icons/**/*",
+    "i18n/*.qm",
 ]

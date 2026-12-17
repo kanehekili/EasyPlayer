@@ -11,6 +11,7 @@
 # this program; if not, see <https://www.gnu.org/licenses/>.
 
 from PyQt6 import QtWidgets, QtCore, QtGui
+import subprocess
 import FFMPEGTools
 from FFMPEGTools import OSTools, FFmpegPicture
 
@@ -18,7 +19,66 @@ Log = FFMPEGTools.Log
 
 #.avif/.heic/.heif usually have no Qt plugin - ImageOverlay falls back to ffmpeg
 PICTURE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp', '.tiff', '.tif',
-                      '.avif', '.heic', '.heif'}
+                      '.avif', '.heic', '.heif', '.svg', '.svgz'}
+
+
+class PictureRotator:
+    """Writes a quarter turn back into the picture file. JPEG and TIFF get the
+    EXIF orientation tag written - no pixel is touched - everything else Qt can
+    write has its pixels rewritten. Formats that are neither stay on screen only."""
+    EXIF_FORMATS = {'.jpg', '.jpeg', '.tif', '.tiff'}
+    #each EXIF orientation is a mirror followed by a rotation - a turn only adds to the rotation
+    _ROTATION = {1: 0, 2: 0, 7: 90, 6: 90, 4: 180, 3: 180, 5: 270, 8: 270}
+    _MIRRORED = {2, 4, 5, 7}
+    _PLAIN = {0: 1, 90: 6, 180: 3, 270: 8}
+    _FLIPPED = {0: 2, 90: 7, 180: 4, 270: 5}
+
+    def save(self, path, degrees, image):
+        """True when the turn reached the file"""
+        ext = OSTools().getExtension(path).lower()
+        if ext in self.EXIF_FORMATS:
+            return self._writeOrientation(path, degrees)
+        if image is None or image.isNull():
+            return False
+        writable = [bytes(f).decode() for f in QtGui.QImageWriter.supportedImageFormats()]
+        if ext.lstrip('.') not in writable:
+            Log.info("no writer for %s - the turn stays on screen", ext)
+            return False
+        return image.save(path)
+
+    def _writeOrientation(self, path, degrees):
+        current = self._readOrientation(path)
+        if current is None:
+            return False
+        turned = (self._ROTATION.get(current, 0) + degrees) % 360
+        table = self._FLIPPED if current in self._MIRRORED else self._PLAIN
+        return self._exiv2(["-M", "set Exif.Image.Orientation Short %d" % table[turned], path])
+
+    def _readOrientation(self, path):
+        """the tag, 1 when the file carries none, None when exiv2 is missing"""
+        try:
+            out = subprocess.run(["exiv2", "-g", "Exif.Image.Orientation", "-Pv", "pr", path],
+                                 capture_output=True, text=True)
+        except OSError:
+            Log.info("exiv2 not installed - no lossless rotation for %s", path)
+            return None
+        if out.returncode != 0:
+            return 1  # no tag yet, exiv2 creates one
+        try:
+            return int(out.stdout.strip())
+        except ValueError:
+            return 1
+
+    def _exiv2(self, args):
+        try:
+            res = subprocess.run(["exiv2"] + args, capture_output=True, text=True)
+        except OSError:
+            Log.info("exiv2 not installed - no lossless rotation")
+            return False
+        if res.returncode != 0:
+            Log.info("exiv2 failed: %s", res.stderr.strip()[:200])
+            return False
+        return True
 
 
 class ImageOverlay(QtWidgets.QWidget):
@@ -26,12 +86,16 @@ class ImageOverlay(QtWidgets.QWidget):
         super().__init__(parent)
         self.setAttribute(QtCore.Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._pixmap = None
+        self._display = None  # _pixmap after the quarter turns
+        self._rotation = 0
         self._factor = 1.0
         self._panX = 0.0
         self._panY = 0.0
 
     def setImage(self, path):
         self._pixmap = self._load(path)
+        self._rotation = 0  # the reader already applied the file's own orientation
+        self._display = self._pixmap
         self.resetTransform()
 
     def _load(self, path):
@@ -51,7 +115,26 @@ class ImageOverlay(QtWidgets.QWidget):
 
     def clearImage(self):
         self._pixmap = None
+        self._display = None
+        self._rotation = 0
         self.resetTransform()
+
+    #quarter turns clockwise, applied to the pixmap so fit/zoom/pan keep working
+    def rotate(self, degrees):
+        if not self._pixmap or self._pixmap.isNull():
+            return 0
+        self._rotation = (self._rotation + degrees) % 360
+        self._display = self._pixmap.transformed(QtGui.QTransform().rotate(self._rotation),
+                                                 QtCore.Qt.TransformationMode.SmoothTransformation)
+        self.resetTransform()  # a turned picture starts unzoomed
+        self.update()
+        return self._rotation
+
+    #the whole picture as shown, for writing it back
+    def rotatedImage(self):
+        if not self._display or self._display.isNull():
+            return None
+        return self._display.toImage()
 
     def resetTransform(self):
         self.setTransform(1.0, 0.0, 0.0)
@@ -64,8 +147,8 @@ class ImageOverlay(QtWidgets.QWidget):
         self.update()
 
     def imageSize(self):
-        if self._pixmap and not self._pixmap.isNull():
-            return self._pixmap.width(), self._pixmap.height()
+        if self._display and not self._display.isNull():
+            return self._display.width(), self._display.height()
         return None, None
 
     #source rect on screen and where it lands - fit, scaled by factor, shifted by pan
@@ -90,7 +173,7 @@ class ImageOverlay(QtWidgets.QWidget):
         src, _ = self._mapping()
         if src is None:
             return None
-        return self._pixmap.copy(src.toAlignedRect()).toImage()
+        return self._display.copy(src.toAlignedRect()).toImage()
 
     def paintEvent(self, event):
         painter = QtGui.QPainter(self)
@@ -98,7 +181,7 @@ class ImageOverlay(QtWidgets.QWidget):
         src, dst = self._mapping()
         if src is not None:
             painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, True)
-            painter.drawPixmap(dst, self._pixmap, src)
+            painter.drawPixmap(dst, self._display, src)
         painter.end()
 
     def _visibleRange(self, start, size, winSize):
@@ -126,6 +209,7 @@ class SlideshowController(QtCore.QObject):
         self._slideTimer = QtCore.QTimer(self)
         self._slideTimer.setSingleShot(True)
         self._slideTimer.timeout.connect(self._onSlideTimeout)
+        self._rotator = PictureRotator()
 
     def isActive(self):
         return self._active
@@ -138,6 +222,19 @@ class SlideshowController(QtCore.QObject):
 
     def isPicture(self, path):
         return OSTools().getExtension(path).lower() in PICTURE_EXTENSIONS
+
+    def rotate(self, degrees):
+        """turns the still on screen and writes the turn back. Returns the path
+        that could not be written, None when there was nothing to do or it worked"""
+        overlay = self._player._imageOverlay
+        path = self._currentPath
+        if not self._active or not path:
+            return None
+        overlay.rotate(degrees)
+        if self._rotator.save(path, degrees, overlay.rotatedImage()):
+            return None
+        Log.info("rotation not saved: %s", path)
+        return path
 
     def setRunning(self, running):
         """arm or disarm the slide timer - the only transport control this class has"""

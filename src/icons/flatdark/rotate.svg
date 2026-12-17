@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rotate icon for EasyPlayer, flat dark theme: two curved arrows. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <g fill="#e6e6e6">
+    <path d="M 26.75 48.17 A 5.00 5.00 0 0 1 23.66 57.68 A 27.00 27.00 0 0 1 17.69 9.10 L 13.45 2.32 L 30.94 6.72 L 27.23 24.37 L 22.99 17.58 A 17.00 17.00 0 0 0 26.75 48.17 Z"/>
+    <path d="M 37.25 15.83 A 5.00 5.00 0 0 1 40.34 6.32 A 27.00 27.00 0 0 1 46.31 54.90 L 50.55 61.68 L 33.06 57.28 L 36.77 39.63 L 41.01 46.42 A 17.00 17.00 0 0 0 37.25 15.83 Z"/>
+  </g>
+</svg>
